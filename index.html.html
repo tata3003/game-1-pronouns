@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Phonics Quest — учимся читать по-английски</title>
+<style>
+  :root {
+    --bg1: #6c5ce7;
+    --bg2: #00b894;
+    --card: #ffffff;
+    --text: #2d3436;
+    --muted: #636e72;
+    --ok: #00b894;
+    --err: #d63031;
+    --accent: #fdcb6e;
+    --shadow: 0 10px 30px rgba(0,0,0,.15);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    overflow-x: hidden;
+    user-select: none;
+  }
+  #app {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen { display: none; flex: 1; flex-direction: column; justify-content: center; gap: 20px; }
+  .screen.active { display: flex; animation: fadeIn .35s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  h1 { font-size: clamp(28px, 7vw, 44px); margin: 0; color: #fff; text-align: center; text-shadow: 0 3px 10px rgba(0,0,0,.25); }
+  h2 { font-size: clamp(20px, 5vw, 28px); margin: 0; color: #fff; text-align: center; }
+  p.lead { color: #fff; text-align: center; opacity: .9; font-size: 16px; margin: 0; }
+
+  .card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  .btn {
+    min-height: 56px;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 16px;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: var(--text);
+    box-shadow: 0 6px 0 #e1b14a, var(--shadow);
+    transition: transform .08s ease, box-shadow .08s ease, background .2s;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #e1b14a, 0 4px 10px rgba(0,0,0,.15); }
+  .btn.ghost { background: #fff; color: var(--bg1); box-shadow: 0 6px 0 #dfe6e9, var(--shadow); }
+  .btn.play { background: #fff; color: var(--bg1); }
+
+  .progress {
+    height: 12px;
+    background: rgba(255,255,255,.3);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress > div {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #fdcb6e, #ffeaa7);
+    transition: width .4s ease;
+  }
+
+  .word-display {
+    text-align: center;
+    padding: 20px 0;
+  }
+  .word {
+    font-size: clamp(40px, 10vw, 64px);
+    font-weight: 800;
+    letter-spacing: 2px;
+  }
+  .word .hl {
+    color: var(--bg1);
+    background: #ffeaa7;
+    padding: 0 6px;
+    border-radius: 8px;
+  }
+  .listen {
+    margin-top: 12px;
+    font-size: 16px;
+    background: transparent;
+    border: 2px solid var(--bg1);
+    color: var(--bg1);
+    box-shadow: none;
+    min-height: 44px;
+  }
+
+  .answers {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  @media (min-width: 520px) {
+    .answers { grid-template-columns: 1fr 1fr 1fr; }
+  }
+  .answer-btn {
+    background: #fff;
+    border: 3px solid #dfe6e9;
+    border-radius: 16px;
+    padding: 16px;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .answer-btn:hover { border-color: var(--bg1); }
+  .answer-btn.correct { background: var(--ok); color: #fff; border-color: var(--ok); animation: pop .3s; }
+  .answer-btn.wrong { background: var(--err); color: #fff; border-color: var(--err); animation: shake .4s; }
+  @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .feedback {
+    text-align: center;
+    min-height: 28px;
+    font-size: 18px;
+    font-weight: 600;
+    margin-top: 8px;
+  }
+  .feedback.ok { color: var(--ok); }
+  .feedback.err { color: var(--err); }
+
+  /* Уровень 2: сортировка */
+  .sort-word {
+    font-size: clamp(32px, 8vw, 48px);
+    font-weight: 800;
+    text-align: center;
+    padding: 16px;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    cursor: grab;
+    touch-action: none;
+  }
+  .sort-word.dragging { opacity: .4; }
+  .bins {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .bin {
+    min-height: 140px;
+    padding: 16px;
+    border-radius: 20px;
+    border: 3px dashed rgba(255,255,255,.5);
+    background: rgba(255,255,255,.1);
+    color: #fff;
+    text-align: center;
+    transition: all .2s;
+  }
+  .bin.over { background: rgba(255,255,255,.25); border-color: #fff; transform: scale(1.02); }
+  .bin h3 { margin: 0 0 8px; font-size: 18px; }
+  .bin .hint { font-size: 13px; opacity: .85; }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .chip {
+    background: #fff;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--text);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Экран приветствия -->
+  <section id="screen-welcome" class="screen active">
+    <h1>🎯 Phonics Quest</h1>
+    <p class="lead">Учимся читать по-английски: правила, звуки и волшебная буква E</p>
+    <div class="card">
+      <h2 style="color:var(--text)">Как играть</h2>
+      <p>1. Послушай слово 🔊<br>
+         2. Посмотри на выделенную букву или сочетание<br>
+         3. Выбери, как оно читается<br>
+         4. На втором уровне — рассортируй слова по правилам</p>
+      <button class="btn" id="startBtn" style="width:100%; margin-top:12px;">Начать 🚀</button>
+    </div>
+  </section>
+
+  <!-- Уровень 1: викторина -->
+  <section id="screen-quiz" class="screen">
+    <div class="progress"><div id="progressBar"></div></div>
+    <h2 id="levelTitle">Уровень 1 · Детектив звуков</h2>
+    <div class="card">
+      <div class="word-display">
+        <div class="word" id="wordEl"></div>
+        <button class="btn listen" id="listenBtn">🔊 Послушать слово</button>
+      </div>
+      <div class="answers" id="answers"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+    <div class="row">
+      <span class="chip" id="scoreChip">⭐ 0</span>
+      <span class="chip" id="streakChip">🔥 0</span>
+    </div>
+  </section>
+
+  <!-- Уровень 2: сортировка -->
+  <section id="screen-sort" class="screen">
+    <div class="progress"><div id="progressBar2"></div></div>
+    <h2>Уровень 2 · Сортировка</h2>
+    <p class="lead">Перетащи слово в нужную корзину (на телефоне — нажми на слово, потом на корзину)</p>
+    <div class="sort-word" id="sortWord">—</div>
+    <div class="bins">
+      <div class="bin" data-bin="short">
+        <h3>🔹 Short Vowel</h3>
+        <div class="hint">Короткий звук: cat, bed, pig</div>
+      </div>
+      <div class="bin" data-bin="magic">
+        <h3>✨ Magic E</h3>
+        <div class="hint">E на конце «молчит», но меняет гласную: make, ride</div>
+      </div>
+    </div>
+    <div class="feedback" id="feedback2"></div>
+  </section>
+
+  <!-- Финал -->
+  <section id="screen-complete" class="screen">
+    <h1>🏆 Молодец!</h1>
+    <p class="lead" id="finalStats">Ты прошёл все уровни</p>
+    <div class="card">
+      <button class="btn" id="restartBtn" style="width:100%;">Играть снова 🔄</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* =========================================================
+   ДАННЫЕ УРОКОВ
+   Структура Level 1:
+     word      — слово целиком
+     hl        — индекс начала выделения
+     hlLen     — длина выделения
+     correct   — текст правильной кнопки
+     options   — массив из 3 вариантов (один совпадает с correct)
+   ========================================================= */
+const LEVEL1 = [
+  // Короткие гласные (CVC)
+  { word: "cat",   hl: 1, hlLen: 1, correct: "a = [э]",   options: ["a = [э]", "a = [эй]", "a = [а]"] },
+  { word: "bed",   hl: 1, hlLen: 1, correct: "e = [э]",   options: ["e = [и]", "e = [э]", "e = [ей]"] },
+  { word: "pig",   hl: 1, hlLen: 1, correct: "i = [и]",   options: ["i = [ай]", "i = [ии]", "i = [и]"] },
+  { word: "dog",   hl: 1, hlLen: 1, correct: "o = [о]",   options: ["o = [оу]", "o = [о]", "o = [а]"] },
+  { word: "bus",   hl: 1, hlLen: 1, correct: "u = [а]",   options: ["u = [ю]", "u = [у]", "u = [а]"] },
+  // Диграфы
+  { word: "ship",  hl: 0, hlLen: 2, correct: "sh = [ш]",  options: ["sh = [сх]", "sh = [ш]", "sh = [щ]"] },
+  { word: "chip",  hl: 0, hlLen: 2, correct: "ch = [ч]",  options: ["ch = [кх]", "ch = [ш]", "ch = [ч]"] },
+  { word: "thin",  hl: 0, hlLen: 2, correct: "th = [с]",  options: ["th = [т]", "th = [с]", "th = [з]"] },
+  { word: "phone", hl: 0, hlLen: 2, correct: "ph = [ф]",  options: ["ph = [пх]", "ph = [ф]", "ph = [в]"] },
+  // Magic E
+  { word: "make",  hl: 1, hlLen: 3, correct: "a_e = [эй]", options: ["a_e = [э]", "a_e = [эй]", "a_e = [а]"] },
+  { word: "ride",  hl: 1, hlLen: 3, correct: "i_e = [ай]", options: ["i_e = [и]", "i_e = [ай]", "i_e = [ээ]"] },
+  { word: "hope",  hl: 1, hlLen: 3, correct: "o_e = [оу]", options: ["o_e = [о]", "o_e = [а]", "o_e = [оу]"] },
+  { word: "cute",  hl: 1, hlLen: 3, correct: "u_e = [ью]", options: ["u_e = [а]", "u_e = [ью]", "u_e = [у]"] },
+];
+
+/* Уровень 2: сортировка. type: 'short' или 'magic' */
+const LEVEL2 = [
+  { word: "hop",   type: "short" },
+  { word: "hope",  type: "magic" },
+  { word: "kit",   type: "short" },
+  { word: "kite",  type: "magic" },
+  { word: "can",   type: "short" },
+  { word: "cane",  type: "magic" },
+  { word: "cut",   type: "short" },
+  { word: "cute",  type: "magic" },
+  { word: "mad",   type: "short" },
+  { word: "made",  type: "magic" },
+];
+
+/* =========================================================
+   АУДИО — Web Speech API (бесплатно, работает везде)
+   Позже можно заменить на загруженные MP3 от носителя.
+   ========================================================= */
+const speak = (text) => {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = 0.85;
+  u.pitch = 1.05;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v => /en-(US|GB)/i.test(v.lang) && /female|samantha|karen|google/i.test(v.name))
+                 || voices.find(v => /en-/i.test(v.lang));
+  if (preferred) u.voice = preferred;
+  window.speechSynthesis.speak(u);
+};
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {};
+}
+
+/* =========================================================
+   СОСТОЯНИЕ ИГРЫ
+   ========================================================= */
+const state = {
+  level: 1,
+  qIndex: 0,
+  score: 0,
+  streak: 0,
+  sortIndex: 0,
+  selectedWord: null,
+};
+
+/* =========================================================
+   НАВИГАЦИЯ МЕЖДУ ЭКРАНАМИ
+   ========================================================= */
+const screens = {
+  welcome:  document.getElementById('screen-welcome'),
+  quiz:     document.getElementById('screen-quiz'),
+  sort:     document.getElementById('screen-sort'),
+  complete: document.getElementById('screen-complete'),
+};
+function show(name) {
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  screens[name].classList.add('active');
+}
+
+/* =========================================================
+   УРОВЕНЬ 1 — ВИКТОРИНА
+   ========================================================= */
+const wordEl     = document.getElementById('wordEl');
+const answersEl  = document.getElementById('answers');
+const feedbackEl = document.getElementById('feedback');
+const listenBtn  = document.getElementById('listenBtn');
+const progressBar= document.getElementById('progressBar');
+const scoreChip  = document.getElementById('scoreChip');
+const streakChip = document.getElementById('streakChip');
+
+function renderQuiz() {
+  const q = LEVEL1[state.qIndex];
+  if (!q) { startSort(); return; }
+
+  const before = q.word.slice(0, q.hl);
+  const mid    = q.word.slice(q.hl, q.hl + q.hlLen);
+  const after  = q.word.slice(q.hl + q.hlLen);
+  wordEl.innerHTML = `${escapeHtml(before)}<span class="hl">${escapeHtml(mid)}</span>${escapeHtml(after)}`;
+
+  const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+  answersEl.innerHTML = '';
+  shuffled.forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'answer-btn';
+    b.textContent = opt;
+    b.onclick = () => handleAnswer(b, opt, q.correct);
+    answersEl.appendChild(b);
+  });
+
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+  progressBar.style.width = (state.qIndex / LEVEL1.length * 100) + '%';
+  scoreChip.textContent  = '⭐ ' + state.score;
+  streakChip.textContent = '🔥 ' + state.streak;
+
+  setTimeout(() => speak(q.word), 250);
+}
+
+function handleAnswer(btn, chosen, correct) {
+  [...answersEl.children].forEach(b => b.onclick = null);
+
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    state.score += 10 + state.streak * 2;
+    state.streak += 1;
+    feedbackEl.textContent = '✅ Верно! Отлично!';
+    feedbackEl.className = 'feedback ok';
+  } else {
+    btn.classList.add('wrong');
+    state.streak = 0;
+    [...answersEl.children].forEach(b => {
+      if (b.textContent === correct) b.classList.add('correct');
+    });
+    feedbackEl.textContent = `❌ Правильно: ${correct}`;
+    feedbackEl.className = 'feedback err';
+  }
+  scoreChip.textContent  = '⭐ ' + state.score;
+  streakChip.textContent = '🔥 ' + state.streak;
+
+  setTimeout(() => {
+    state.qIndex += 1;
+    renderQuiz();
+  }, 1400);
+}
+
+listenBtn.onclick = () => {
+  const q = LEVEL1[state.qIndex];
+  if (q) speak(q.word);
+};
+
+/* =========================================================
+   УРОВЕНЬ 2 — СОРТИРОВКА (drag & drop + тач)
+   ========================================================= */
+const sortWordEl   = document.getElementById('sortWord');
+const feedback2El  = document.getElementById('feedback2');
+const progressBar2 = document.getElementById('progressBar2');
+const bins = document.querySelectorAll('.bin');
+
+function renderSort() {
+  const item = LEVEL2[state.sortIndex];
+  if (!item) { finishGame(); return; }
+
+  sortWordEl.textContent = item.word;
+  sortWordEl.dataset.type = item.type;
+  feedback2El.textContent = '';
+  feedback2El.className = 'feedback';
+  progressBar2.style.width = (state.sortIndex / LEVEL2.length * 100) + '%';
+
+  setTimeout(() => speak(item.word), 200);
+}
+
+sortWordEl.addEventListener('dragstart', (e) => {
+  sortWordEl.classList.add('dragging');
+  e.dataTransfer.setData('text/plain', sortWordEl.dataset.type);
+});
+sortWordEl.addEventListener('dragend', () => sortWordEl.classList.remove('dragging'));
+sortWordEl.setAttribute('draggable', 'true');
+
+bins.forEach(bin => {
+  bin.addEventListener('dragover', e => { e.preventDefault(); bin.classList.add('over'); });
+  bin.addEventListener('dragleave', () => bin.classList.remove('over'));
+  bin.addEventListener('drop', e => {
+    e.preventDefault();
+    bin.classList.remove('over');
+    const correctType = sortWordEl.dataset.type;
+    handleSort(bin.dataset.bin, correctType);
+  });
+
+  bin.addEventListener('click', () => {
+    if (!sortWordEl.dataset.type) return;
+    handleSort(bin.dataset.bin, sortWordEl.dataset.type);
+  });
+});
+
+sortWordEl.addEventListener('click', () => {
+  sortWordEl.style.outline = '4px solid var(--accent)';
+  state.selectedWord = sortWordEl.dataset.type;
+  speak(sortWordEl.textContent);
+});
+
+function handleSort(chosenBin, correctType) {
+  if (chosenBin === correctType) {
+    feedback2El.textContent = '✅ Верно!';
+    feedback2El.className = 'feedback ok';
+    state.score += 15;
+  } else {
+    feedback2El.textContent = correctType === 'short'
+      ? '❌ Это Short Vowel (короткий звук)'
+      : '❌ Это Magic E (волшебная E)';
+    feedback2El.className = 'feedback err';
+  }
+  sortWordEl.style.outline = 'none';
+  state.selectedWord = null;
+  setTimeout(() => {
+    state.sortIndex += 1;
+    renderSort();
+  }, 1300);
+}
+
+/* =========================================================
+   СТАРТ / ФИНИШ
+   ========================================================= */
+function startSort() {
+  state.level = 2;
+  state.sortIndex = 0;
+  show('sort');
+  renderSort();
+}
+
+function finishGame() {
+  document.getElementById('finalStats').textContent =
+    `Твой счёт: ⭐ ${state.score}. Ты молодец!`;
+  show('complete');
+  try { localStorage.setItem('phonics_last_score', state.score); } catch(e){}
+}
+
+document.getElementById('startBtn').onclick = () => {
+  state.qIndex = 0; state.score = 0; state.streak = 0; state.sortIndex = 0;
+  show('quiz');
+  renderQuiz();
+};
+document.getElementById('restartBtn').onclick = () => {
+  show('welcome');
+};
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
